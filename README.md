@@ -7,7 +7,7 @@ on: pull_request
 jobs:
   mcp-audit:
     runs-on: ubuntu-latest
-    steps: [{ uses: actions/checkout@v4 }, { uses: curatedmcp/auditor-action@v1 }]
+    steps: [{ uses: actions/checkout@v4 }, { uses: oneprofile-dev/auditor-action@v1 }]
 ```
 
 ## Only on PRs that touch MCP configs
@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: curatedmcp/auditor-action@v1
+      - uses: oneprofile-dev/auditor-action@v1
         with:
           comment: true
 ```
