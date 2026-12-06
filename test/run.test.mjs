@@ -102,7 +102,9 @@ test("bad inputs fail with a clear error", async () => {
 
 // ---------- PR comment ----------
 
-function mockGitHub({ existing = [], failWith } = {}) {
+// The server is always closed by t.after, even when an assertion fails;
+// otherwise an open server keeps `node --test` running forever.
+function mockGitHub(t, { existing = [], failWith } = {}) {
   const calls = [];
   const server = createServer((req, res) => {
     let body = "";
@@ -116,6 +118,7 @@ function mockGitHub({ existing = [], failWith } = {}) {
       res.end(JSON.stringify({ id: 99 }));
     });
   });
+  t.after(() => { server.closeAllConnections(); server.close(); });
   return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ server, calls, url: `http://127.0.0.1:${server.address().port}` })));
 }
 
@@ -126,8 +129,8 @@ function prEvent() {
   return p;
 }
 
-test("comment: posts once on findings, then updates the same comment", async () => {
-  const gh = await mockGitHub();
+test("comment: posts once on findings, then updates the same comment", async (t) => {
+  const gh = await mockGitHub(t);
   const env = { GITHUB_API_URL: gh.url, GITHUB_EVENT_PATH: prEvent() };
   const r = await runAction({ path: "test/fixtures/high", comment: "true", "github-token": "test-token" }, env);
   assert.equal(r.status, 1);
@@ -137,38 +140,33 @@ test("comment: posts once on findings, then updates the same comment", async () 
   assert.match(gh.calls[1].body.body, /<!-- curatedmcp-auditor-action -->/);
   assert.match(gh.calls[1].body.body, /utm_campaign=pr_comment/);
   assert.doesNotMatch(r.stdout, /test-token/);
-  gh.server.close();
 
-  const gh2 = await mockGitHub({ existing: [{ id: 5, body: "<!-- curatedmcp-auditor-action -->\nold" }] });
+  const gh2 = await mockGitHub(t, { existing: [{ id: 5, body: "<!-- curatedmcp-auditor-action -->\nold" }] });
   const r2 = await runAction({ path: "test/fixtures/clean", comment: "true", "github-token": "t" }, { GITHUB_API_URL: gh2.url, GITHUB_EVENT_PATH: prEvent() });
   assert.equal(r2.status, 0);
   assert.deepEqual(gh2.calls.map((c) => `${c.method} ${c.url}`), ["GET /repos/acme/widgets/issues/7/comments?per_page=100&page=1", "PATCH /repos/acme/widgets/issues/comments/5"]);
   assert.match(gh2.calls[1].body.body, /No HIGH-risk servers/);
-  gh2.server.close();
 });
 
-test("comment: a clean PR with no earlier comment stays quiet", async () => {
-  const gh = await mockGitHub();
+test("comment: a clean PR with no earlier comment stays quiet", async (t) => {
+  const gh = await mockGitHub(t);
   const r = await runAction({ path: "test/fixtures/clean", comment: "true", "github-token": "t" }, { GITHUB_API_URL: gh.url, GITHUB_EVENT_PATH: prEvent() });
   assert.equal(r.status, 0);
   assert.deepEqual(gh.calls.map((c) => c.method), ["GET"]);
   assert.match(r.stdout, /PR comment skipped: nothing to report/);
-  gh.server.close();
 });
 
-test("comment: a read-only token (fork PR) warns but does not change the result", async () => {
-  const gh = await mockGitHub({ failWith: 403 });
+test("comment: a read-only token (fork PR) warns but does not change the result", async (t) => {
+  const gh = await mockGitHub(t, { failWith: 403 });
   const r = await runAction({ path: "test/fixtures/clean", comment: "true", "github-token": "t" }, { GITHUB_API_URL: gh.url, GITHUB_EVENT_PATH: prEvent() });
   assert.equal(r.status, 0);
   assert.match(r.stdout, /::warning::Could not post the PR comment/);
-  gh.server.close();
 });
 
-test("comment: off by default", async () => {
-  const gh = await mockGitHub();
+test("comment: off by default", async (t) => {
+  const gh = await mockGitHub(t);
   await runAction({ path: "test/fixtures/high" }, { GITHUB_API_URL: gh.url, GITHUB_EVENT_PATH: prEvent() });
   assert.equal(gh.calls.length, 0);
-  gh.server.close();
 });
 
 // ---------- rendering ----------
