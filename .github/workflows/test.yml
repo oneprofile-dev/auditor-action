@@ -1,0 +1,68 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --test test/run.test.mjs
+
+  fixtures:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # A seeded HIGH config must fail the step.
+      - id: high
+        uses: ./
+        continue-on-error: true
+        with:
+          path: test/fixtures/high
+      - name: HIGH fixture must fail
+        if: steps.high.outcome != 'failure'
+        run: |
+          echo "::error::Expected the HIGH fixture to fail, got '${{ steps.high.outcome }}'"
+          exit 1
+
+      # Same fixture with fail-on: none reports the count without failing.
+      - id: high-report
+        uses: ./
+        with:
+          path: test/fixtures/high
+          fail-on: none
+      - name: HIGH fixture must report 2 HIGH servers
+        if: steps.high-report.outputs.high != '2'
+        run: |
+          echo "::error::Expected high=2, got '${{ steps.high-report.outputs.high }}'"
+          exit 1
+
+      # A clean config must pass.
+      - id: clean
+        uses: ./
+        with:
+          path: test/fixtures/clean
+      - name: Clean fixture must report 0 HIGH and a badge
+        if: steps.clean.outputs.high != '0' || steps.clean.outputs.badge-markdown == ''
+        run: |
+          echo "::error::Expected high=0 and a badge, got high='${{ steps.clean.outputs.high }}'"
+          exit 1
+
+      # A repo with no MCP configs passes.
+      - uses: ./
+        with:
+          path: test/fixtures/empty

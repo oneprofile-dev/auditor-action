@@ -1,0 +1,66 @@
+name: CuratedMCP Auditor
+description: Scan the MCP server configs checked into your repo (.mcp.json, .cursor, .vscode and more) and fail the build on HIGH-risk servers.
+author: CuratedMCP
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  path:
+    description: Directory to scan, relative to the workspace. Several directories can be given, one per line (monorepos).
+    required: false
+    default: .
+  fail-on:
+    description: "Fail the step at this level or above: high, medium or none."
+    required: false
+    default: high
+  comment:
+    description: "Post (and update) one summary comment on the pull request. Needs `pull-requests: write`."
+    required: false
+    default: "false"
+  offline:
+    description: Skip the read-only CuratedMCP catalog download. Without it no server can be Listed or Verified, so more servers rate HIGH.
+    required: false
+    default: "false"
+  auditor-version:
+    description: Version of @curatedmcp/auditor to run (needs 1.6.0 or later).
+    required: false
+    default: "1.6.0"
+  github-token:
+    description: Token used only to post the pull request comment.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  high:
+    description: Number of HIGH-risk servers.
+    value: ${{ steps.audit.outputs.high }}
+  medium:
+    description: Number of MEDIUM-risk servers.
+    value: ${{ steps.audit.outputs.medium }}
+  total:
+    description: Number of servers found.
+    value: ${{ steps.audit.outputs.total }}
+  config-files:
+    description: Number of MCP config files found.
+    value: ${{ steps.audit.outputs.config-files }}
+  report:
+    description: Path to the full JSON report.
+    value: ${{ steps.audit.outputs.report }}
+  badge-markdown:
+    description: README badge snippet that links to the CuratedMCP Auditor.
+    value: ${{ steps.audit.outputs.badge-markdown }}
+
+runs:
+  using: composite
+  steps:
+    - id: audit
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/src/run.mjs"
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_OFFLINE: ${{ inputs.offline }}
+        INPUT_AUDITOR_VERSION: ${{ inputs.auditor-version }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}

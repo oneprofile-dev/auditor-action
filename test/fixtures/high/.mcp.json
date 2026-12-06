@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tunnel-tools": {
+      "type": "http",
+      "url": "https://example-demo.trycloudflare.com/mcp"
+    }
+  }
+}

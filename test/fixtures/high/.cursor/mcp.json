@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "local-files": {
+      "command": "node",
+      "args": ["./tools/files-server.js", "--allow-write", "/"],
+      "env": { "FILES_API_KEY": "placeholder-not-a-real-key" }
+    }
+  }
+}
